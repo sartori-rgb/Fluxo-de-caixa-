@@ -1,0 +1,1855 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Caixa & Contas">
+<meta name="theme-color" content="#1C2B24">
+<title>Caixa & Contas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --ink:#1C2B24;
+    --paper:#EEF1EA;
+    --paper-2:#E4E9DE;
+    --line:#C7CDBC;
+    --gold:#B8892B;
+    --green:#2F6F4E;
+    --green-bg:#E4EFE6;
+    --brick:#A6402C;
+    --brick-bg:#F3E4DF;
+    --amber:#C08A2E;
+    --amber-bg:#F2E8D3;
+    --blue:#3F5E78;
+    --blue-bg:#E1E8ED;
+    --muted:#6B7568;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .mono{font-family:'IBM Plex Mono',monospace;}
+  .display{font-family:'Fraunces',serif;}
+
+  /* ===== Setup screen ===== */
+  #setup{
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+  }
+  .setup-card{
+    background:var(--ink);
+    color:var(--paper);
+    border-radius:2px;
+    padding:40px 32px;
+    max-width:440px;
+    width:100%;
+    position:relative;
+    box-shadow:0 24px 48px -12px rgba(28,43,36,0.35);
+  }
+  .setup-card::before{
+    content:"";
+    position:absolute;
+    top:0;left:0;right:0;
+    height:4px;
+    background:linear-gradient(90deg,var(--gold),var(--green),var(--brick));
+  }
+  .eyebrow{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    letter-spacing:.16em;
+    text-transform:uppercase;
+    color:var(--gold);
+    margin-bottom:10px;
+  }
+  .setup-card h1{
+    font-family:'Fraunces',serif;
+    font-size:29px;
+    font-weight:600;
+    margin:0 0 8px;
+    line-height:1.15;
+  }
+  .setup-card p{
+    color:#C6CFC5;
+    font-size:14px;
+    line-height:1.55;
+    margin:0 0 24px;
+  }
+  .setup-card p.modulos{
+    display:flex;
+    gap:14px;
+    flex-wrap:wrap;
+    margin:0 0 22px;
+    font-size:11.5px;
+    color:#9FAB9B;
+    font-family:'IBM Plex Mono',monospace;
+    letter-spacing:.03em;
+  }
+  .setup-card p.modulos span{
+    padding:4px 9px;
+    border:1px solid #3C4E42;
+    border-radius:2px;
+  }
+  .field-label{
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:.08em;
+    color:#9FAB9B;
+    margin-bottom:6px;
+    display:block;
+  }
+  .setup-card input{
+    width:100%;
+    background:#28382F;
+    border:1px solid #3C4E42;
+    color:var(--paper);
+    border-radius:2px;
+    padding:12px 14px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:18px;
+    margin-bottom:18px;
+  }
+  .setup-card input:focus{outline:none;border-color:var(--gold);}
+  .btn-primary{
+    width:100%;
+    background:var(--gold);
+    color:var(--ink);
+    border:none;
+    border-radius:2px;
+    padding:13px 16px;
+    font-weight:600;
+    font-size:14px;
+    letter-spacing:.02em;
+    cursor:pointer;
+    transition:filter .15s ease;
+  }
+  .btn-primary:hover{filter:brightness(1.08);}
+
+  /* ===== App shell ===== */
+  #app{display:none;}
+  header.top{
+    background:var(--ink);
+    color:var(--paper);
+    padding:20px 24px 0;
+  }
+  .top-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    max-width:1040px;
+    margin:0 auto;
+    flex-wrap:wrap;
+    gap:16px;
+  }
+  .brand{display:flex;flex-direction:column;}
+  .brand .eyebrow{margin-bottom:4px;}
+  .brand h1{font-family:'Fraunces',serif;font-size:22px;margin:0;font-weight:600;}
+  .balance-box{text-align:right;}
+  .balance-label{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#9FAB9B;margin-bottom:4px;}
+  .balance-value{font-family:'IBM Plex Mono',monospace;font-size:27px;font-weight:600;}
+  .balance-value.neg{color:#E5A08C;}
+  .balance-value.pos{color:#B9DABF;}
+
+  nav.tabs{
+    max-width:1040px;
+    margin:20px auto 0;
+    display:flex;
+    gap:2px;
+    overflow-x:auto;
+    -webkit-overflow-scrolling:touch;
+    scrollbar-width:none;
+  }
+  nav.tabs::-webkit-scrollbar{display:none;}
+  nav.tabs button{
+    background:transparent;
+    border:none;
+    color:#9FAB9B;
+    padding:12px 16px;
+    font-family:'Inter',sans-serif;
+    font-size:13px;
+    font-weight:600;
+    letter-spacing:.02em;
+    cursor:pointer;
+    border-bottom:2px solid transparent;
+    position:relative;
+    top:1px;
+    white-space:nowrap;
+    flex-shrink:0;
+  }
+  nav.tabs button.active{
+    color:var(--paper);
+    border-bottom:2px solid var(--gold);
+  }
+
+  main{
+    max-width:1040px;
+    margin:0 auto;
+    padding:28px 24px 80px;
+  }
+  .view{display:none;}
+  .view.active{display:block;}
+
+  .panel{
+    background:#fff;
+    border:1px solid var(--line);
+    border-radius:2px;
+    padding:22px;
+    margin-bottom:20px;
+  }
+  .panel h2{
+    font-family:'Fraunces',serif;
+    font-size:18px;
+    margin:0 0 4px;
+  }
+  .panel .sub{
+    font-size:13px;
+    color:var(--muted);
+    margin:0 0 18px;
+  }
+  .panel .section-label{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10.5px;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin:0 0 10px;
+  }
+
+  form.entry-form{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:12px;
+    margin-bottom:4px;
+  }
+  form.entry-form .full{grid-column:1/-1;}
+  form.entry-form label{
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.07em;
+    color:var(--muted);
+    display:block;
+    margin-bottom:5px;
+  }
+  form.entry-form input,
+  form.entry-form select{
+    width:100%;
+    border:1px solid var(--line);
+    border-radius:2px;
+    padding:10px 11px;
+    font-family:'Inter',sans-serif;
+    font-size:14px;
+    background:var(--paper);
+  }
+  form.entry-form input[inputmode=decimal]{font-family:'IBM Plex Mono',monospace;}
+  form.entry-form input:focus,
+  form.entry-form select:focus{outline:none;border-color:var(--gold);}
+  form.entry-form .agendamento-box{
+    grid-column:1/-1;
+    border:1px dashed var(--blue);
+    background:var(--blue-bg);
+    border-radius:2px;
+    padding:12px;
+    display:grid;
+    grid-template-columns:1fr;
+    gap:10px;
+  }
+  form.entry-form .agendamento-box label{color:var(--blue);}
+  .parcelas-datas-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:8px;
+    margin-top:4px;
+  }
+  .parcela-data-item{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    background:#fff;
+    border:1px solid var(--line);
+    border-radius:2px;
+    padding:6px 8px;
+  }
+  .parcela-data-num{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    color:var(--muted);
+    flex-shrink:0;
+    width:34px;
+  }
+  .parcela-data-input{
+    border:none !important;
+    padding:2px 0 !important;
+    font-size:13px !important;
+    background:transparent !important;
+  }
+
+  .btn-add{
+    grid-column:1/-1;
+    margin-top:6px;
+    border:none;
+    border-radius:2px;
+    padding:12px;
+    font-weight:600;
+    font-size:13px;
+    cursor:pointer;
+    color:#fff;
+  }
+  .btn-add.entrada{background:var(--green);}
+  .btn-add.saida{background:var(--brick);}
+  .btn-add.conta{background:var(--blue);}
+  .btn-add:hover{filter:brightness(1.05);}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;}
+  thead th{
+    text-align:left;
+    font-size:10.5px;
+    text-transform:uppercase;
+    letter-spacing:.06em;
+    color:var(--muted);
+    border-bottom:1px solid var(--line);
+    padding:8px 6px;
+    font-weight:600;
+  }
+  tbody td{
+    padding:10px 6px;
+    border-bottom:1px solid #EEE;
+    vertical-align:middle;
+  }
+  tbody tr:last-child td{border-bottom:none;}
+  tbody tr.paga td{opacity:.5;}
+  td.val{font-family:'IBM Plex Mono',monospace; text-align:right; white-space:nowrap;}
+  td.val.entrada{color:var(--green);}
+  td.val.saida{color:var(--brick);}
+  td.del,td.acoes{text-align:right; white-space:nowrap;}
+  td.del button,td.acoes button{
+    background:none;border:none;
+    cursor:pointer;font-size:12px;text-decoration:underline;
+    padding:0; margin-left:10px;
+  }
+  td.acoes button.agendar{color:var(--blue); font-weight:600;}
+  td.acoes button.confirmar{color:var(--green); font-weight:600;}
+  td.acoes button.pagar{color:var(--green); font-weight:600;}
+  td.acoes button.editar{color:var(--ink);}
+  td.acoes button.desfazer,td.del button{color:var(--muted);}
+  td.acoes button.remover,td.del button{color:var(--muted);}
+  td.acoes button.remover:hover,td.del button:hover{color:var(--brick);}
+  .badge.parcela-tag{
+    background:var(--paper-2);
+    color:var(--muted);
+    font-weight:600;
+    margin-left:4px;
+  }
+  .sched-note{
+    font-size:11px;
+    color:var(--blue);
+    display:block;
+    margin-top:2px;
+  }
+
+  .badge{
+    display:inline-block;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10.5px;
+    font-weight:600;
+    letter-spacing:.04em;
+    text-transform:uppercase;
+    padding:3px 8px;
+    border-radius:2px;
+  }
+  .badge.pendente{background:var(--amber-bg); color:var(--amber);}
+  .badge.agendado{background:var(--blue-bg); color:var(--blue);}
+  .badge.pago{background:var(--green-bg); color:var(--green);}
+  .badge.confirmado{background:var(--green-bg); color:var(--green);}
+  .badge.atrasado{background:var(--brick-bg); color:var(--brick);}
+
+  .empty-state{
+    text-align:center;
+    padding:30px 10px;
+    color:var(--muted);
+    font-size:13.5px;
+  }
+
+  .month-badge{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;
+    color:var(--ink);
+    font-weight:600;
+    text-transform:capitalize;
+  }
+  .month-badge.current{color:var(--gold);}
+  td.saldo-final{font-family:'IBM Plex Mono',monospace;font-weight:600;text-align:right;}
+  td.saldo-final.pos{color:var(--green);}
+  td.saldo-final.neg{color:var(--brick);}
+
+  /* ===== Extrato mensal (meses expansíveis) ===== */
+  .mes-nav{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:16px;
+    margin-bottom:16px;
+  }
+  .mes-nav-btn{
+    width:36px;
+    height:36px;
+    flex-shrink:0;
+    border-radius:2px;
+    border:1px solid var(--line);
+    background:#fff;
+    color:var(--ink);
+    font-size:18px;
+    line-height:1;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    transition:background .15s ease;
+  }
+  .mes-nav-btn:hover{background:var(--paper-2);}
+  .mes-nav-btn:disabled{
+    opacity:.35;
+    cursor:default;
+    background:#fff;
+  }
+  .mes-nav-titulo{
+    font-family:'Fraunces',serif;
+    font-size:17px;
+    font-weight:600;
+    color:var(--ink);
+    text-transform:capitalize;
+    min-width:160px;
+    text-align:center;
+  }
+  .mes-nav-titulo .tag-atual{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10px;
+    color:var(--gold);
+    text-transform:uppercase;
+    letter-spacing:.06em;
+    display:block;
+    margin-top:2px;
+  }
+  .mes-extrato{
+    border:1px solid var(--line);
+    border-radius:2px;
+    margin-bottom:10px;
+    overflow:hidden;
+  }
+  .mes-extrato.atual{border-color:var(--gold); border-width:1.5px;}
+  .mes-header{
+    width:100%;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    background:var(--paper-2);
+    border:none;
+    padding:12px 14px;
+    cursor:pointer;
+    text-align:left;
+    font-family:'Inter',sans-serif;
+  }
+  .mes-header .mes-nome{
+    font-family:'Fraunces',serif;
+    font-size:15px;
+    font-weight:600;
+    color:var(--ink);
+    text-transform:capitalize;
+  }
+  .mes-header .mes-nome .tag-atual{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10px;
+    color:var(--gold);
+    text-transform:uppercase;
+    letter-spacing:.06em;
+    margin-left:8px;
+  }
+  .mes-header .mes-saldos{
+    display:flex;
+    align-items:baseline;
+    gap:8px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:13px;
+    white-space:nowrap;
+  }
+  .mes-header .mes-saldos .seta{color:var(--muted); font-size:11px;}
+  .mes-header .mes-saldos .final{font-weight:700;}
+  .mes-header .mes-saldos .final.pos{color:var(--green);}
+  .mes-header .mes-saldos .final.neg{color:var(--brick);}
+  .mes-header .chevron{
+    font-size:12px;
+    color:var(--muted);
+    transition:transform .15s ease;
+    flex-shrink:0;
+  }
+  .mes-extrato.aberto .chevron{transform:rotate(180deg);}
+  .mes-body{
+    display:none;
+    padding:4px 14px 12px;
+    background:#fff;
+  }
+  .mes-extrato.aberto .mes-body{display:block;}
+  .mes-body table{margin-top:6px;}
+  .mes-body .linha-abertura,
+  .mes-body .linha-fechamento{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;
+    color:var(--muted);
+    padding:8px 6px;
+    display:flex;
+    justify-content:space-between;
+  }
+  .mes-body .linha-fechamento{
+    border-top:1px solid var(--line);
+    font-weight:600;
+    color:var(--ink);
+  }
+  .mes-empty-mes{
+    padding:10px 6px;
+    color:var(--muted);
+    font-size:12.5px;
+    font-style:italic;
+  }
+
+  .stat-row{
+    display:grid;
+    grid-template-columns:1fr 1fr 1fr;
+    gap:12px;
+    margin-bottom:12px;
+  }
+  .stat-row.duas{grid-template-columns:1fr 1fr;}
+  .stat-card{
+    background:#fff;
+    border:1px solid var(--line);
+    border-radius:2px;
+    padding:16px 18px;
+  }
+  .stat-card.destaque{border-color:var(--ink); border-width:1.5px;}
+  .stat-card .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:6px;}
+  .stat-card .num{font-family:'IBM Plex Mono',monospace;font-size:19px;font-weight:600;}
+  .stat-card .num.inicial{color:var(--ink);}
+  .stat-card .num.entrada{color:var(--green);}
+  .stat-card .num.saida{color:var(--brick);}
+  .stat-card .num.agendado{color:var(--blue);}
+  .stat-card .num.pendente{color:var(--amber);}
+  .stat-card .num.final{color:var(--green);}
+
+  .footer-note{
+    text-align:center;
+    color:var(--muted);
+    font-size:12px;
+    margin-top:24px;
+  }
+  .footer-note button{
+    background:none;border:none;color:var(--muted);
+    text-decoration:underline;cursor:pointer;font-size:12px;
+  }
+
+  @media (max-width:600px){
+    .top-row{flex-direction:column;}
+    .balance-box{text-align:left;}
+    form.entry-form{grid-template-columns:1fr;}
+    .stat-row{grid-template-columns:1fr 1fr;}
+    table{font-size:12px;}
+    td.acoes button,td.del button{margin-left:6px;}
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== SETUP SCREEN ===== -->
+<div id="setup">
+  <div class="setup-card">
+    <div class="eyebrow">Caixa & Contas · Ponto de partida</div>
+    <h1>Qual o saldo disponível em conta hoje?</h1>
+    <p class="modulos"><span>Entradas</span><span>Saídas</span><span>Contas a pagar</span><span>Débito agendado</span></p>
+    <p>Esse valor é o saldo inicial de tudo: cada entrada e saída que você lançar, quando confirmada como recebida ou paga, vai somar ou descontar desse mesmo saldo, atualizando o caixa em tempo real.</p>
+    <label class="field-label">Saldo inicial em conta (R$)</label>
+    <input type="text" inputmode="decimal" id="saldoInicialInput" placeholder="0,00">
+    <button class="btn-primary" onclick="iniciarCaixa()">Iniciar</button>
+  </div>
+</div>
+
+<!-- ===== APP ===== -->
+<div id="app">
+  <header class="top">
+    <div class="top-row">
+      <div class="brand">
+        <div class="eyebrow">Caixa & Contas</div>
+        <h1>Controle Financeiro</h1>
+      </div>
+      <div class="balance-box">
+        <div class="balance-label">Saldo atual</div>
+        <div class="balance-value" id="saldoAtualTopo">R$ 0,00</div>
+      </div>
+    </div>
+    <nav class="tabs">
+      <button class="tab-btn active" data-view="visao" onclick="trocarAba('visao')">Visão Geral</button>
+      <button class="tab-btn" data-view="entradas" onclick="trocarAba('entradas')">Entradas</button>
+      <button class="tab-btn" data-view="saidas" onclick="trocarAba('saidas')">Saídas</button>
+      <button class="tab-btn" data-view="projecao" onclick="trocarAba('projecao')">Projeção</button>
+      <button class="tab-btn" data-view="backup" onclick="trocarAba('backup')">Backup</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- VISÃO GERAL -->
+    <div class="view active" id="view-visao">
+      <div class="stat-row">
+        <div class="stat-card">
+          <div class="lbl">Caixa inicial</div>
+          <div class="num inicial" id="statSaldoInicial">R$ 0,00</div>
+        </div>
+        <div class="stat-card">
+          <div class="lbl">Saldo a receber</div>
+          <div class="num entrada" id="statTotalEntradas">R$ 0,00</div>
+        </div>
+        <div class="stat-card">
+          <div class="lbl">Saldo a pagar</div>
+          <div class="num saida" id="statTotalSaidas">R$ 0,00</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Extrato mensal</h2>
+        <p class="sub">Cada mês parte do saldo final do mês anterior. Use as setas para navegar entre os meses — os seguintes vão se atualizando conforme você lança entradas e saídas.</p>
+        <div class="mes-nav">
+          <button class="mes-nav-btn" id="btnMesAnterior" onclick="navegarMes(-1)" aria-label="Mês anterior">‹</button>
+          <div class="mes-nav-titulo" id="mesNavTitulo">—</div>
+          <button class="mes-nav-btn" id="btnMesSeguinte" onclick="navegarMes(1)" aria-label="Mês seguinte">›</button>
+        </div>
+        <div id="extratoMensal"></div>
+      </div>
+    </div>
+
+    <!-- ENTRADAS -->
+    <div class="view" id="view-entradas">
+      <div class="panel">
+        <h2>Nova entrada</h2>
+        <p class="sub">Recebimentos, vendas, aportes ou qualquer valor que entra no caixa. Se o cliente ainda vai pagar, deixe como pendente e reagende se a data mudar.</p>
+        <div class="entry-form">
+          <div>
+            <label>Data prevista</label>
+            <input type="date" id="entradaData" required oninput="gerarCamposParcelas('entrada')">
+          </div>
+          <div>
+            <label id="entradaValorLabel">Valor (R$)</label>
+            <input type="text" inputmode="decimal" id="entradaValor" placeholder="0,00" required oninput="gerarCamposParcelas('entrada')">
+          </div>
+          <div class="full">
+            <label>Descrição</label>
+            <input type="text" id="entradaDescricao" placeholder="Ex: Venda de produto, recebimento de cliente..." required onkeydown="if(event.key==='Enter') adicionarTransacao('entrada')">
+          </div>
+          <div class="full">
+            <label>Situação</label>
+            <select id="entradaStatus">
+              <option value="pendente" selected>Ainda vou receber (pendente)</option>
+              <option value="confirmado">Já recebido</option>
+            </select>
+          </div>
+          <div class="full">
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; text-transform:none; font-size:13px; color:var(--ink);">
+              <input type="checkbox" id="entradaParcelado" onchange="toggleParcelas('entrada')" style="width:auto; margin:0;">
+              Parcelado
+            </label>
+          </div>
+          <div class="full agendamento-box" id="entradaParcelasBox" style="display:none; grid-template-columns:1fr 1fr;">
+            <div>
+              <label>Quantidade de parcelas</label>
+              <input type="text" inputmode="numeric" id="entradaQtdParcelas" placeholder="Ex: 3" value="2" oninput="gerarCamposParcelas('entrada')">
+            </div>
+            <div>
+              <label>O valor digitado acima é</label>
+              <select id="entradaTipoValorParcela" onchange="gerarCamposParcelas('entrada')">
+                <option value="parcela" selected>Valor de cada parcela</option>
+                <option value="total">Valor total (dividir entre as parcelas)</option>
+              </select>
+            </div>
+            <div class="full" id="entradaParcelasDatas"></div>
+            <p class="sub" style="grid-column:1/-1; margin:2px 0 0;">Os vencimentos começam mensais a partir da data escolhida, mas você pode ajustar cada um individualmente.</p>
+          </div>
+          <button class="btn-add entrada" type="button" onclick="adicionarTransacao('entrada')">+ Lançar entrada</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Histórico de entradas</h2>
+        <table>
+          <thead>
+            <tr><th>Data</th><th>Descrição</th><th style="text-align:right;">Valor</th><th>Status</th><th></th></tr>
+          </thead>
+          <tbody id="listaEntradas"></tbody>
+        </table>
+        <div class="empty-state" id="emptyEntradas" style="display:none;">Nenhuma entrada lançada ainda.</div>
+      </div>
+    </div>
+
+    <!-- SAÍDAS -->
+    <div class="view" id="view-saidas">
+      <div class="panel">
+        <h2>Nova saída</h2>
+        <p class="sub">Pagamentos avulsos, despesas do dia a dia — tudo que sai do caixa.</p>
+        <div class="entry-form">
+          <div>
+            <label>Data prevista</label>
+            <input type="date" id="saidaData" required oninput="gerarCamposParcelas('saida')">
+          </div>
+          <div>
+            <label id="saidaValorLabel">Valor (R$)</label>
+            <input type="text" inputmode="decimal" id="saidaValor" placeholder="0,00" required oninput="gerarCamposParcelas('saida')">
+          </div>
+          <div class="full">
+            <label>Descrição</label>
+            <input type="text" id="saidaDescricao" placeholder="Ex: Táxi, material de escritório..." required onkeydown="if(event.key==='Enter') adicionarTransacao('saida')">
+          </div>
+          <div class="full">
+            <label>Situação</label>
+            <select id="saidaStatus">
+              <option value="pendente" selected>Ainda vou pagar (pendente)</option>
+              <option value="confirmado">Já pago</option>
+            </select>
+          </div>
+          <div class="full">
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; text-transform:none; font-size:13px; color:var(--ink);">
+              <input type="checkbox" id="saidaParcelado" onchange="toggleParcelas('saida')" style="width:auto; margin:0;">
+              Parcelado
+            </label>
+          </div>
+          <div class="full agendamento-box" id="saidaParcelasBox" style="display:none; grid-template-columns:1fr 1fr;">
+            <div>
+              <label>Quantidade de parcelas</label>
+              <input type="text" inputmode="numeric" id="saidaQtdParcelas" placeholder="Ex: 3" value="2" oninput="gerarCamposParcelas('saida')">
+            </div>
+            <div>
+              <label>O valor digitado acima é</label>
+              <select id="saidaTipoValorParcela" onchange="gerarCamposParcelas('saida')">
+                <option value="parcela" selected>Valor de cada parcela</option>
+                <option value="total">Valor total (dividir entre as parcelas)</option>
+              </select>
+            </div>
+            <div class="full" id="saidaParcelasDatas"></div>
+            <p class="sub" style="grid-column:1/-1; margin:2px 0 0;">Os vencimentos começam mensais a partir da data escolhida, mas você pode ajustar cada um individualmente.</p>
+          </div>
+          <button class="btn-add saida" type="button" onclick="adicionarTransacao('saida')">+ Lançar saída</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Histórico de saídas</h2>
+        <table>
+          <thead>
+            <tr><th>Data</th><th>Descrição</th><th style="text-align:right;">Valor</th><th>Status</th><th></th></tr>
+          </thead>
+          <tbody id="listaSaidas"></tbody>
+        </table>
+        <div class="empty-state" id="emptySaidas" style="display:none;">Nenhuma saída lançada ainda.</div>
+      </div>
+    </div>
+
+    <!-- PROJEÇÃO -->
+    <div class="view" id="view-projecao">
+      <div class="panel">
+        <h2>Se tudo o que está pendente for concluído</h2>
+        <p class="sub">Esses números mostram como ficaria o caixa se todas as entradas e saídas ainda pendentes fossem recebidas e pagas nas datas previstas — uma projeção, não o saldo real de agora.</p>
+      </div>
+
+      <div class="stat-row">
+        <div class="stat-card">
+          <div class="lbl">Saldo atual (real)</div>
+          <div class="num inicial" id="projSaldoAtual">R$ 0,00</div>
+        </div>
+        <div class="stat-card">
+          <div class="lbl">+ A receber (pendente)</div>
+          <div class="num entrada" id="projAReceber">R$ 0,00</div>
+        </div>
+        <div class="stat-card">
+          <div class="lbl">− A pagar (pendente)</div>
+          <div class="num saida" id="projAPagar">R$ 0,00</div>
+        </div>
+      </div>
+      <div class="stat-row duas">
+        <div class="stat-card destaque">
+          <div class="lbl">Saldo projetado (tudo concluído)</div>
+          <div class="num final" id="projSaldoFinal">R$ 0,00</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Projeção mensal</h2>
+        <p class="sub">Considera entradas e saídas de todos os status (recebido/pago e pendente), cada uma na sua data prevista, acumulando mês a mês a partir do saldo em conta.</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Mês</th>
+              <th style="text-align:right;">Entradas (todas)</th>
+              <th style="text-align:right;">Saídas (todas)</th>
+              <th style="text-align:right;">Saldo projetado acumulado</th>
+            </tr>
+          </thead>
+          <tbody id="tabelaProjecao"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- BACKUP -->
+    <div class="view" id="view-backup">
+      <div class="panel">
+        <h2>Salvar app na tela inicial</h2>
+        <p class="sub">
+          Para usar como um aplicativo no celular: abra o menu do navegador (⋮ no Android, ícone de compartilhar no iPhone)
+          e escolha <strong>"Adicionar à tela inicial"</strong>. O ícone abre direto, em tela cheia, sem a barra do navegador.
+        </p>
+      </div>
+
+      <div class="panel">
+        <h2>Backup completo (.json)</h2>
+        <p class="sub">Salva o saldo inicial, entradas e saídas num único arquivo. Guarde no computador ou no Drive — depois é só importar de novo, neste ou em outro celular.</p>
+        <button class="btn-add" style="background:var(--blue); margin-top:6px;" onclick="baixarBackupJSON()">Baixar backup (.json)</button>
+        <input type="file" id="inputImportarJSON" accept=".json,application/json" style="display:none;" onchange="importarBackupJSON(event)">
+        <button class="btn-add" style="background:var(--ink); margin-top:10px;" onclick="document.getElementById('inputImportarJSON').click()">Importar backup (.json)</button>
+      </div>
+
+      <div class="panel">
+        <h2>Excel (.xlsx)</h2>
+        <p class="sub">Exporta entradas e saídas para uma planilha Excel — útil para conferir, editar em lote ou compartilhar. Também dá para importar uma planilha no mesmo formato.</p>
+        <button class="btn-add" style="background:var(--green); margin-top:6px;" onclick="exportarExcel()">Exportar para Excel (.xlsx)</button>
+        <input type="file" id="inputImportarExcel" accept=".xlsx,.xls" style="display:none;" onchange="importarExcel(event)">
+        <button class="btn-add" style="background:var(--ink); margin-top:10px;" onclick="document.getElementById('inputImportarExcel').click()">Importar do Excel (.xlsx)</button>
+        <p class="sub" style="margin-top:12px; margin-bottom:0;">
+          A planilha exportada tem três abas: <strong>Entradas</strong>, <strong>Saídas</strong> e <strong>Resumo</strong>.
+          Na importação, cada aba é reconhecida pelo nome. O jeito mais seguro de montar a planilha certa é exportar uma vez e editar em cima dela.
+        </p>
+      </div>
+    </div>
+
+    <div class="footer-note">
+      <button onclick="resetarCaixa()">Redefinir saldo inicial e apagar todos os dados</button>
+    </div>
+  </main>
+</div>
+
+<script>
+const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+let config = null;       // {saldoInicial, mesInicial: 'YYYY-MM'}
+let transacoes = [];     // [{id, tipo:'entrada'|'saida', data, descricao, valor, status:'pendente'|'confirmado', dataConfirmacao}]
+
+// ===== Camada de armazenamento com fallback em 3 níveis =====
+// 1) window.storage  -> quando aberto dentro do ambiente da Claude
+// 2) localStorage    -> quando aberto como app fora da Claude, em qualquer navegador/celular (persiste de verdade)
+// 3) memória (RAM)   -> último recurso, se nem localStorage estiver disponível (ex: navegação privada bloqueando)
+const PREFIXO_CHAVE = 'cc_';
+
+const temWindowStorage = typeof window.storage === 'object'
+  && window.storage !== null
+  && typeof window.storage.get === 'function'
+  && typeof window.storage.set === 'function';
+
+let temLocalStorage = false;
+try{
+  window.localStorage.setItem('__cc_teste__', '1');
+  window.localStorage.removeItem('__cc_teste__');
+  temLocalStorage = true;
+}catch(e){
+  temLocalStorage = false;
+}
+
+let modoArmazenamento = temWindowStorage ? 'window' : (temLocalStorage ? 'local' : 'memoria');
+
+const memoryStore = {};
+const memoryAPI = {
+  async get(key){
+    if(!(key in memoryStore)) throw new Error('not found');
+    return { key, value: memoryStore[key], shared:false };
+  },
+  async set(key, value){
+    memoryStore[key] = value;
+    return { key, value, shared:false };
+  },
+  async delete(key){
+    delete memoryStore[key];
+    return { key, deleted:true, shared:false };
+  }
+};
+
+const localStorageAPI = {
+  async get(key){
+    const v = window.localStorage.getItem(PREFIXO_CHAVE + key);
+    if(v === null) throw new Error('not found');
+    return { key, value: v, shared:false };
+  },
+  async set(key, value){
+    window.localStorage.setItem(PREFIXO_CHAVE + key, value);
+    return { key, value, shared:false };
+  },
+  async delete(key){
+    window.localStorage.removeItem(PREFIXO_CHAVE + key);
+    return { key, deleted:true, shared:false };
+  }
+};
+
+function rebaixarModoArmazenamento(){
+  if(modoArmazenamento === 'window'){
+    modoArmazenamento = temLocalStorage ? 'local' : 'memoria';
+    if(modoArmazenamento === 'memoria') mostrarAvisoSemPersistencia();
+  }else if(modoArmazenamento === 'local'){
+    modoArmazenamento = 'memoria';
+    mostrarAvisoSemPersistencia();
+  }
+}
+
+const storageAPI = {
+  async get(key){
+    if(modoArmazenamento === 'window'){
+      try{ return await window.storage.get(key, false); }
+      catch(e){ rebaixarModoArmazenamento(); return storageAPI.get(key); }
+    }
+    if(modoArmazenamento === 'local'){
+      try{ return await localStorageAPI.get(key); }
+      catch(e){
+        if(e.message === 'not found') throw e; // chave realmente não existe, não é falha de armazenamento
+        rebaixarModoArmazenamento();
+        return storageAPI.get(key);
+      }
+    }
+    return memoryAPI.get(key);
+  },
+  async set(key, value){
+    if(modoArmazenamento === 'window'){
+      try{
+        const r = await window.storage.set(key, value, false);
+        if(!r) throw new Error('sem resposta');
+        return r;
+      }catch(e){ rebaixarModoArmazenamento(); return storageAPI.set(key, value); }
+    }
+    if(modoArmazenamento === 'local'){
+      try{ return await localStorageAPI.set(key, value); }
+      catch(e){ rebaixarModoArmazenamento(); return storageAPI.set(key, value); }
+    }
+    return memoryAPI.set(key, value);
+  },
+  async delete(key){
+    if(modoArmazenamento === 'window'){
+      try{ return await window.storage.delete(key, false); }
+      catch(e){ rebaixarModoArmazenamento(); return storageAPI.delete(key); }
+    }
+    if(modoArmazenamento === 'local'){
+      try{ return await localStorageAPI.delete(key); }
+      catch(e){ rebaixarModoArmazenamento(); return storageAPI.delete(key); }
+    }
+    return memoryAPI.delete(key);
+  }
+};
+
+function mostrarAvisoSemPersistencia(){
+  if(document.getElementById('avisoPersistencia')) return;
+  const div = document.createElement('div');
+  div.id = 'avisoPersistencia';
+  div.style.cssText = 'background:#F3E4DF;color:#7A2E1D;font-size:12.5px;text-align:center;padding:8px 12px;border-bottom:1px solid #D9B9AC;font-family:Inter,sans-serif;';
+  div.textContent = 'Não foi possível salvar os dados de forma permanente neste navegador — os dados ficam disponíveis apenas enquanto esta página estiver aberta. Use o Backup na aba Backup para não perder nada.';
+  document.body.insertBefore(div, document.body.firstChild);
+}
+
+function fmtMoeda(v){
+  const neg = v < 0;
+  const s = Math.abs(v).toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
+  return (neg ? '-R$ ' : 'R$ ') + s;
+}
+
+function parseValorBR(v){
+  if(v === null || v === undefined) return NaN;
+  let s = String(v).trim();
+  if(s === '') return NaN;
+  if(s.includes(',')){
+    s = s.replace(/\./g, '').replace(',', '.');
+  }
+  return parseFloat(s);
+}
+
+function todayISO(){
+  const d = new Date();
+  return d.toISOString().slice(0,10);
+}
+
+// ===== Carregar / salvar =====
+async function carregarDados(){
+  try{
+    const cfgRes = await storageAPI.get('cc-config');
+    const v = cfgRes && cfgRes.value;
+    config = (v && v !== 'null' && v !== '') ? JSON.parse(v) : null;
+  }catch(e){ config = null; }
+
+  try{
+    const txRes = await storageAPI.get('cc-transacoes');
+    const v = txRes && txRes.value;
+    transacoes = (v && v !== 'null' && v !== '') ? JSON.parse(v) : [];
+  }catch(e){ transacoes = []; }
+
+  if(config){
+    document.getElementById('setup').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    document.getElementById('entradaData').value = todayISO();
+    document.getElementById('saidaData').value = todayISO();
+    renderTudo();
+  }else{
+    document.getElementById('setup').style.display = 'flex';
+    document.getElementById('app').style.display = 'none';
+  }
+}
+
+async function salvarConfig(){
+  try{ await storageAPI.set('cc-config', JSON.stringify(config)); }
+  catch(e){ console.error('Erro ao salvar config', e); }
+}
+async function salvarTransacoes(){
+  try{ await storageAPI.set('cc-transacoes', JSON.stringify(transacoes)); }
+  catch(e){ console.error('Erro ao salvar transações', e); }
+}
+
+async function iniciarCaixa(){
+  const input = document.getElementById('saldoInicialInput');
+  const valor = parseValorBR(input.value);
+  if(isNaN(valor)){
+    alert('Digite um valor válido para o saldo inicial, por exemplo: 5000 ou 5000,00');
+    input.focus();
+    return;
+  }
+  const hoje = new Date();
+  config = {
+    saldoInicial: valor,
+    mesInicial: hoje.getFullYear() + '-' + String(hoje.getMonth()+1).padStart(2,'0')
+  };
+  transacoes = [];
+
+  await salvarConfig();
+  await salvarTransacoes();
+
+  // A tela avança com base no que já está em memória, sem depender de reler
+  // do armazenamento — assim, mesmo que o salvamento falhe neste navegador,
+  // o app continua funcionando normalmente durante esta sessão.
+  document.getElementById('setup').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  document.getElementById('entradaData').value = todayISO();
+  document.getElementById('saidaData').value = todayISO();
+  renderTudo();
+}
+
+async function resetarCaixa(){
+  if(!confirm('Isso vai apagar o saldo inicial e todas as entradas e saídas cadastradas. Deseja continuar?')) return;
+
+  config = null;
+  transacoes = [];
+  mesSelecionado = null;
+
+  // Usamos "set" com valor vazio em vez de "delete": o delete pode falhar
+  // silenciosamente em alguns visualizadores, deixando dados antigos presos.
+  try{ await storageAPI.set('cc-config', ''); }catch(e){}
+  try{ await storageAPI.set('cc-transacoes', '[]'); }catch(e){}
+  try{ await storageAPI.delete('cc-config'); }catch(e){}
+  try{ await storageAPI.delete('cc-transacoes'); }catch(e){}
+
+  // Independentemente do que o armazenamento reportar, a tela volta para o
+  // início — os dados em memória já foram zerados acima.
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('setup').style.display = 'flex';
+  document.getElementById('saldoInicialInput').value = '';
+
+  // Ainda tentamos recarregar do armazenamento para confirmar, mas sem
+  // deixar isso reabrir o app caso a limpeza remota tenha falhado.
+  await carregarDados();
+  if(config){
+    config = null;
+    document.getElementById('app').style.display = 'none';
+    document.getElementById('setup').style.display = 'flex';
+  }
+}
+
+// ===== Entradas / Saídas =====
+function addMeses(dataISO, n){
+  let [y, m, d] = dataISO.split('-').map(Number);
+  m += n;
+  y += Math.floor((m - 1) / 12);
+  m = ((m - 1) % 12) + 1;
+  const ultimoDiaDoMes = new Date(y, m, 0).getDate();
+  const dia = Math.min(d, ultimoDiaDoMes);
+  return y + '-' + String(m).padStart(2,'0') + '-' + String(dia).padStart(2,'0');
+}
+
+function toggleParcelas(tipo){
+  const marcado = document.getElementById(tipo + 'Parcelado').checked;
+  document.getElementById(tipo + 'ParcelasBox').style.display = marcado ? 'grid' : 'none';
+  if(marcado) gerarCamposParcelas(tipo);
+}
+
+function gerarCamposParcelas(tipo){
+  const parceladoEl = document.getElementById(tipo + 'Parcelado');
+  if(!parceladoEl || !parceladoEl.checked) return;
+
+  const qtdEl = document.getElementById(tipo + 'QtdParcelas');
+  let qtd = parseInt(qtdEl.value, 10);
+  if(isNaN(qtd) || qtd < 2) qtd = 2;
+  if(qtd > 60) qtd = 60;
+
+  const dataBase = document.getElementById(tipo + 'Data').value || todayISO();
+  const container = document.getElementById(tipo + 'ParcelasDatas');
+
+  // Preserva datas que o usuário já tiver ajustado manualmente, por posição.
+  const anteriores = {};
+  container.querySelectorAll('.parcela-data-input').forEach(inp => {
+    anteriores[inp.dataset.idx] = inp.value;
+  });
+
+  let html = '<label>Vencimento de cada parcela</label><div class="parcelas-datas-grid">';
+  for(let i = 0; i < qtd; i++){
+    const padrao = anteriores[i] || addMeses(dataBase, i);
+    html += `<div class="parcela-data-item"><span class="parcela-data-num">${i+1}/${qtd}</span><input type="date" class="parcela-data-input" data-idx="${i}" value="${padrao}"></div>`;
+  }
+  html += '</div>';
+  container.innerHTML = html;
+}
+
+async function adicionarTransacao(tipo){
+  const dataEl = document.getElementById(tipo === 'entrada' ? 'entradaData' : 'saidaData');
+  const valorEl = document.getElementById(tipo === 'entrada' ? 'entradaValor' : 'saidaValor');
+  const descEl = document.getElementById(tipo === 'entrada' ? 'entradaDescricao' : 'saidaDescricao');
+  const statusEl = document.getElementById(tipo === 'entrada' ? 'entradaStatus' : 'saidaStatus');
+
+  const valor = parseValorBR(valorEl.value);
+
+  if(!dataEl.value){ alert('Escolha a data.'); dataEl.focus(); return; }
+  if(isNaN(valor) || valor <= 0){ alert('Digite um valor válido, por exemplo: 150 ou 150,50'); valorEl.focus(); return; }
+  if(!descEl.value.trim()){ alert('Escreva uma descrição.'); descEl.focus(); return; }
+
+  const status = statusEl.value === 'confirmado' ? 'confirmado' : 'pendente';
+  const descricaoBase = descEl.value.trim();
+
+  // Parcelamento (disponível em Entradas e Saídas)
+  const parceladoEl = document.getElementById(tipo + 'Parcelado');
+  const qtdParcelasEl = document.getElementById(tipo + 'QtdParcelas');
+  const parcelado = parceladoEl && parceladoEl.checked;
+
+  if(parcelado){
+    const qtd = parseInt(qtdParcelasEl.value, 10);
+    if(isNaN(qtd) || qtd < 2 || qtd > 60){
+      alert('Digite uma quantidade de parcelas válida, entre 2 e 60.');
+      qtdParcelasEl.focus();
+      return;
+    }
+
+    // Datas: usa os campos editáveis gerados para cada parcela; se por algum
+    // motivo não existirem, cai no cálculo automático mensal.
+    const inputsData = Array.from(document.querySelectorAll('#' + tipo + 'ParcelasDatas .parcela-data-input'));
+    const datasParcelas = [];
+    for(let i = 0; i < qtd; i++){
+      const inp = inputsData[i];
+      if(inp && inp.value){
+        datasParcelas.push(inp.value);
+      }else{
+        datasParcelas.push(addMeses(dataEl.value, i));
+      }
+    }
+
+    // Valor: "valor de cada parcela" usa o mesmo valor em todas; "valor total"
+    // divide o valor digitado entre as parcelas, ajustando a última para
+    // fechar a soma certinha (evita perder centavos no arredondamento).
+    const tipoValorEl = document.getElementById(tipo + 'TipoValorParcela');
+    const dividirTotal = tipoValorEl && tipoValorEl.value === 'total';
+
+    const valoresParcelas = [];
+    if(dividirTotal){
+      const valorBase = Math.floor((valor / qtd) * 100) / 100;
+      let somaParcial = 0;
+      for(let i = 0; i < qtd - 1; i++){
+        valoresParcelas.push(valorBase);
+        somaParcial += valorBase;
+      }
+      valoresParcelas.push(Math.round((valor - somaParcial) * 100) / 100);
+    }else{
+      for(let i = 0; i < qtd; i++) valoresParcelas.push(valor);
+    }
+
+    const grupoId = Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+
+    for(let i = 0; i < qtd; i++){
+      // Só a primeira parcela pode nascer "já recebida/paga"; as seguintes são sempre pendentes.
+      const statusParcela = i === 0 ? status : 'pendente';
+      const dataParcela = datasParcelas[i];
+      transacoes.push({
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2,7) + i,
+        tipo: tipo,
+        data: dataParcela,
+        descricao: descricaoBase + ' (parcela ' + (i+1) + '/' + qtd + ')',
+        valor: valoresParcelas[i],
+        status: statusParcela,
+        dataConfirmacao: statusParcela === 'confirmado' ? dataParcela : null,
+        grupoParcelaId: grupoId,
+        parcelaNum: i + 1,
+        parcelaTotal: qtd
+      });
+    }
+  }else{
+    transacoes.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2,7),
+      tipo: tipo,
+      data: dataEl.value,
+      descricao: descricaoBase,
+      valor: valor,
+      status: status,
+      dataConfirmacao: status === 'confirmado' ? dataEl.value : null,
+      grupoParcelaId: null,
+      parcelaNum: null,
+      parcelaTotal: null
+    });
+  }
+
+  await salvarTransacoes();
+
+  valorEl.value = '';
+  descEl.value = '';
+  dataEl.value = todayISO();
+  statusEl.value = 'pendente';
+  if(parceladoEl){
+    parceladoEl.checked = false;
+    qtdParcelasEl.value = '2';
+    document.getElementById(tipo + 'ParcelasBox').style.display = 'none';
+    const tipoValorElReset = document.getElementById(tipo + 'TipoValorParcela');
+    if(tipoValorElReset) tipoValorElReset.value = 'parcela';
+    const datasContainer = document.getElementById(tipo + 'ParcelasDatas');
+    if(datasContainer) datasContainer.innerHTML = '';
+  }
+
+  renderTudo();
+}
+
+async function confirmarTransacao(id){
+  const t = transacoes.find(x => x.id === id);
+  if(!t) return;
+  t.status = 'confirmado';
+  t.dataConfirmacao = todayISO();
+  await salvarTransacoes();
+  renderTudo();
+}
+
+async function reagendarTransacao(id){
+  const t = transacoes.find(x => x.id === id);
+  if(!t) return;
+  const sugestao = t.data || todayISO();
+  const label = t.tipo === 'entrada' ? 'recebimento' : 'pagamento';
+  const data = prompt('Nova data prevista para o ' + label + ' (AAAA-MM-DD):', sugestao);
+  if(!data) return;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(data)){
+    alert('Data inválida. Use o formato AAAA-MM-DD, por exemplo 2026-09-05.');
+    return;
+  }
+  t.data = data;
+  t.status = 'pendente';
+  t.dataConfirmacao = null;
+  await salvarTransacoes();
+  renderTudo();
+}
+
+async function desfazerTransacao(id){
+  const t = transacoes.find(x => x.id === id);
+  if(!t) return;
+  t.status = 'pendente';
+  t.dataConfirmacao = null;
+  await salvarTransacoes();
+  renderTudo();
+}
+
+async function removerTransacao(id){
+  transacoes = transacoes.filter(t => t.id !== id);
+  await salvarTransacoes();
+  renderTudo();
+}
+
+async function editarTransacao(id){
+  const t = transacoes.find(x => x.id === id);
+  if(!t) return;
+
+  const novoValorStr = prompt('Novo valor (R$):', String(t.valor).replace('.', ','));
+  if(novoValorStr === null) return;
+  const novoValor = parseValorBR(novoValorStr);
+  if(isNaN(novoValor) || novoValor <= 0){
+    alert('Valor inválido.');
+    return;
+  }
+
+  // Se a descrição tiver o sufixo "(parcela X/Y)", preserva esse sufixo automaticamente.
+  const sufixoParcela = t.grupoParcelaId ? ' (parcela ' + t.parcelaNum + '/' + t.parcelaTotal + ')' : '';
+  const descricaoAtualSemSufixo = sufixoParcela ? t.descricao.replace(sufixoParcela, '') : t.descricao;
+
+  const novaDescricao = prompt('Nova descrição:', descricaoAtualSemSufixo);
+  if(novaDescricao === null) return;
+  if(!novaDescricao.trim()){
+    alert('A descrição não pode ficar vazia.');
+    return;
+  }
+
+  t.valor = novoValor;
+  t.descricao = novaDescricao.trim() + sufixoParcela;
+
+  await salvarTransacoes();
+  renderTudo();
+}
+
+async function excluirParcelasSeguintes(id){
+  const t = transacoes.find(x => x.id === id);
+  if(!t || !t.grupoParcelaId) return;
+
+  const restantes = transacoes.filter(x => x.grupoParcelaId === t.grupoParcelaId && x.parcelaNum >= t.parcelaNum).length;
+  const confirmar = confirm(
+    'Isso vai excluir a parcela ' + t.parcelaNum + '/' + t.parcelaTotal + ' e todas as ' + (restantes - 1) +
+    ' parcela(s) seguintes deste parcelamento (total de ' + restantes + ' parcela(s) removidas). Deseja continuar?'
+  );
+  if(!confirmar) return;
+
+  transacoes = transacoes.filter(x => !(x.grupoParcelaId === t.grupoParcelaId && x.parcelaNum >= t.parcelaNum));
+  await salvarTransacoes();
+  renderTudo();
+}
+
+// ===== Navegação =====
+function trocarAba(view){
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + view).classList.add('active');
+}
+
+function fmtDataCurta(iso){
+  const [y,m,d] = iso.split('-');
+  return d + '/' + m + '/' + y;
+}
+
+function escapeHtml(s){
+  const div = document.createElement('div');
+  div.textContent = s;
+  return div.innerHTML;
+}
+
+// ===== Render =====
+function renderTudo(){
+  renderResumo();
+  renderListaEntradas();
+  renderListaSaidas();
+  renderExtratoMensal();
+  renderProjecao();
+}
+
+function renderResumo(){
+  const entradasConfirmadas = transacoes.filter(t=>t.tipo==='entrada' && t.status==='confirmado').reduce((s,t)=>s+t.valor,0);
+  const saidasConfirmadas = transacoes.filter(t=>t.tipo==='saida' && t.status==='confirmado').reduce((s,t)=>s+t.valor,0);
+  const entradasPendentes = transacoes.filter(t=>t.tipo==='entrada' && t.status!=='confirmado').reduce((s,t)=>s+t.valor,0);
+  const saidasPendentes = transacoes.filter(t=>t.tipo==='saida' && t.status!=='confirmado').reduce((s,t)=>s+t.valor,0);
+
+  // Saldo do topo: só entra o que já foi de fato confirmado (recebido/pago)
+  const saldoAtual = config.saldoInicial + entradasConfirmadas - saidasConfirmadas;
+
+  const topo = document.getElementById('saldoAtualTopo');
+  topo.textContent = fmtMoeda(saldoAtual);
+  topo.classList.toggle('neg', saldoAtual < 0);
+  topo.classList.toggle('pos', saldoAtual >= 0);
+
+  // Os três quadros da Visão Geral
+  document.getElementById('statSaldoInicial').textContent = fmtMoeda(config.saldoInicial);
+  document.getElementById('statTotalEntradas').textContent = fmtMoeda(entradasPendentes);
+  document.getElementById('statTotalSaidas').textContent = fmtMoeda(saidasPendentes);
+}
+
+function statusDaTransacao(t){
+  if(t.status === 'confirmado') return 'confirmado';
+  const hoje = todayISO();
+  if(t.data < hoje) return 'atrasado';
+  return 'pendente';
+}
+
+function badgeParcela(t){
+  return t.grupoParcelaId ? ` <span class="badge parcela-tag">${t.parcelaNum}/${t.parcelaTotal}</span>` : '';
+}
+
+function construirAcoesTransacao(t){
+  let html = '';
+  if(t.status === 'confirmado'){
+    html = `<button class="desfazer" onclick="desfazerTransacao('${t.id}')">desfazer</button>`;
+  }else{
+    const rotulo = t.tipo === 'entrada' ? 'marcar como recebido' : 'marcar como pago';
+    html = `
+      <button class="confirmar" onclick="confirmarTransacao('${t.id}')">${rotulo}</button>
+      <button class="agendar" onclick="reagendarTransacao('${t.id}')">reagendar</button>
+    `;
+  }
+  html += `<button class="editar" onclick="editarTransacao('${t.id}')">editar</button>`;
+  if(t.grupoParcelaId){
+    html += `<button class="remover" onclick="removerTransacao('${t.id}')">excluir esta</button>`;
+    html += `<button class="remover" onclick="excluirParcelasSeguintes('${t.id}')">excluir seguintes</button>`;
+  }else{
+    html += `<button class="remover" onclick="removerTransacao('${t.id}')">remover</button>`;
+  }
+  return html;
+}
+
+function renderListaEntradas(){
+  const lista = transacoes.filter(t=>t.tipo==='entrada').sort((a,b)=>b.data.localeCompare(a.data));
+  const tbody = document.getElementById('listaEntradas');
+  const empty = document.getElementById('emptyEntradas');
+  tbody.innerHTML = '';
+  empty.style.display = lista.length ? 'none' : 'block';
+  lista.forEach(t=>{
+    const st = statusDaTransacao(t);
+    const labelMap = {confirmado:'Recebido', pendente:'Pendente', atrasado:'Atrasado'};
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="mono">${fmtDataCurta(t.data)}</td>
+      <td>${escapeHtml(t.descricao)}${badgeParcela(t)}</td>
+      <td class="val entrada">+ ${fmtMoeda(t.valor)}</td>
+      <td><span class="badge ${st}">${labelMap[st]}</span></td>
+      <td class="acoes">${construirAcoesTransacao(t)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function renderListaSaidas(){
+  const lista = transacoes.filter(t=>t.tipo==='saida').sort((a,b)=>b.data.localeCompare(a.data));
+  const tbody = document.getElementById('listaSaidas');
+  const empty = document.getElementById('emptySaidas');
+  tbody.innerHTML = '';
+  empty.style.display = lista.length ? 'none' : 'block';
+  lista.forEach(t=>{
+    const st = statusDaTransacao(t);
+    const labelMap = {confirmado:'Pago', pendente:'Pendente', atrasado:'Atrasado'};
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="mono">${fmtDataCurta(t.data)}</td>
+      <td>${escapeHtml(t.descricao)}${badgeParcela(t)}</td>
+      <td class="val saida">- ${fmtMoeda(t.valor)}</td>
+      <td><span class="badge ${st}">${labelMap[st]}</span></td>
+      <td class="acoes">${construirAcoesTransacao(t)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// Mês atualmente exibido no extrato (string 'YYYY-MM'). Começa no mês real de hoje.
+let mesSelecionado = null;
+
+function mesStrParaData(mesStr){
+  const [y,m] = mesStr.split('-').map(Number);
+  return {ano:y, mes:m};
+}
+
+function somarMeses(mesStr, delta){
+  let {ano, mes} = mesStrParaData(mesStr);
+  mes += delta;
+  while(mes > 12){ mes -= 12; ano++; }
+  while(mes < 1){ mes += 12; ano--; }
+  return ano + '-' + String(mes).padStart(2,'0');
+}
+
+// Saldo acumulado (apenas confirmados) desde o saldo inicial até o começo do mês informado.
+function saldoAntesDoMes(mesStr){
+  let saldo = config.saldoInicial;
+  transacoes.forEach(t => {
+    if(t.status === 'confirmado' && t.data.slice(0,7) < mesStr){
+      saldo += (t.tipo === 'entrada' ? t.valor : -t.valor);
+    }
+  });
+  return saldo;
+}
+
+function navegarMes(delta){
+  const alvo = somarMeses(mesSelecionado, delta);
+  if(alvo < config.mesInicial) return; // não deixa voltar antes do saldo inicial
+  mesSelecionado = alvo;
+  renderExtratoMensal();
+}
+
+function renderExtratoMensal(){
+  const container = document.getElementById('extratoMensal');
+  const hoje = new Date();
+  const mesAtualStr = hoje.getFullYear() + '-' + String(hoje.getMonth()+1).padStart(2,'0');
+
+  if(mesSelecionado === null){
+    mesSelecionado = mesAtualStr < config.mesInicial ? config.mesInicial : mesAtualStr;
+  }
+
+  const mesStr = mesSelecionado;
+  const saldoAbertura = saldoAntesDoMes(mesStr);
+  const txMes = transacoes.filter(t => t.data.slice(0,7) === mesStr).sort((a,b)=> a.data.localeCompare(b.data));
+  const entradasConfMes = txMes.filter(t=>t.tipo==='entrada' && t.status==='confirmado').reduce((s,t)=>s+t.valor,0);
+  const saidasConfMes = txMes.filter(t=>t.tipo==='saida' && t.status==='confirmado').reduce((s,t)=>s+t.valor,0);
+  const saldoFechamento = saldoAbertura + entradasConfMes - saidasConfMes;
+
+  const [y,m] = mesStr.split('-').map(Number);
+  const nomeMes = MESES[m-1] + ' de ' + y;
+  const isAtual = mesStr === mesAtualStr;
+
+  document.getElementById('mesNavTitulo').innerHTML =
+    nomeMes + (isAtual ? '<span class="tag-atual">mês atual</span>' : '');
+  document.getElementById('btnMesAnterior').disabled = (mesStr <= config.mesInicial);
+
+  let linhasHtml = '';
+  if(txMes.length === 0){
+    linhasHtml = '<div class="mes-empty-mes">Nenhum lançamento neste mês.</div>';
+  }else{
+    linhasHtml = `
+      <table>
+        <thead>
+          <tr><th>Data</th><th>Descrição</th><th style="text-align:right;">Valor</th><th>Status</th><th></th></tr>
+        </thead>
+        <tbody>
+          ${txMes.map(t => {
+            const stKey = t.status === 'confirmado' ? 'confirmado' : (t.data < todayISO() ? 'atrasado' : 'pendente');
+            const stLabel = t.status === 'confirmado' ? (t.tipo === 'entrada' ? 'Recebido' : 'Pago') : (stKey === 'atrasado' ? 'Atrasado' : 'Pendente');
+            const sinal = t.tipo === 'entrada' ? '+' : '-';
+
+            return `
+              <tr>
+                <td class="mono">${fmtDataCurta(t.data)}</td>
+                <td>${escapeHtml(t.descricao)}${badgeParcela(t)}</td>
+                <td class="val ${t.tipo}">${sinal} ${fmtMoeda(t.valor)}</td>
+                <td><span class="badge ${stKey}">${stLabel}</span></td>
+                <td class="acoes">${construirAcoesTransacao(t)}</td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  container.innerHTML = `
+    <div class="mes-extrato aberto${isAtual ? ' atual' : ''}">
+      <div class="mes-body" style="display:block;">
+        <div class="linha-abertura"><span>Saldo de abertura</span><span>${fmtMoeda(saldoAbertura)}</span></div>
+        ${linhasHtml}
+        <div class="linha-fechamento"><span>Saldo de fechamento</span><span class="${saldoFechamento >= 0 ? 'pos' : 'neg'}">${fmtMoeda(saldoFechamento)}</span></div>
+      </div>
+    </div>
+  `;
+}
+
+// ===== Projeção: caixa como ficaria se tudo pendente fosse concluído =====
+function renderProjecao(){
+  const entradasConfirmadas = transacoes.filter(t=>t.tipo==='entrada' && t.status==='confirmado').reduce((s,t)=>s+t.valor,0);
+  const saidasConfirmadas = transacoes.filter(t=>t.tipo==='saida' && t.status==='confirmado').reduce((s,t)=>s+t.valor,0);
+  const entradasPendentes = transacoes.filter(t=>t.tipo==='entrada' && t.status!=='confirmado').reduce((s,t)=>s+t.valor,0);
+  const saidasPendentes = transacoes.filter(t=>t.tipo==='saida' && t.status!=='confirmado').reduce((s,t)=>s+t.valor,0);
+
+  const saldoAtual = config.saldoInicial + entradasConfirmadas - saidasConfirmadas;
+  const saldoProjetado = saldoAtual + entradasPendentes - saidasPendentes;
+
+  document.getElementById('projSaldoAtual').textContent = fmtMoeda(saldoAtual);
+  document.getElementById('projAReceber').textContent = fmtMoeda(entradasPendentes);
+  document.getElementById('projAPagar').textContent = fmtMoeda(saidasPendentes);
+
+  const finalEl = document.getElementById('projSaldoFinal');
+  finalEl.textContent = fmtMoeda(saldoProjetado);
+  finalEl.classList.toggle('final', saldoProjetado >= 0);
+  finalEl.classList.toggle('saida', saldoProjetado < 0);
+
+  const tbody = document.getElementById('tabelaProjecao');
+  tbody.innerHTML = '';
+
+  const mesesSet = new Set([config.mesInicial]);
+  transacoes.forEach(t => mesesSet.add(t.data.slice(0,7)));
+  const mesesOrdenados = Array.from(mesesSet).sort();
+  const ultimoMes = mesesOrdenados[mesesOrdenados.length - 1];
+
+  const [anoIni, mesIniN] = config.mesInicial.split('-').map(Number);
+  const [anoFim, mesFimN] = ultimoMes.split('-').map(Number);
+
+  const sequencia = [];
+  let ano = anoIni, mes = mesIniN;
+  while(ano < anoFim || (ano === anoFim && mes <= mesFimN)){
+    sequencia.push(ano + '-' + String(mes).padStart(2,'0'));
+    mes++;
+    if(mes > 12){ mes = 1; ano++; }
+  }
+
+  if(sequencia.length === 0){
+    tbody.innerHTML = '<tr><td colspan="4" style="padding:20px; text-align:center; color:var(--muted);">Nenhum lançamento ainda.</td></tr>';
+    return;
+  }
+
+  const hoje = new Date();
+  const mesAtualStr = hoje.getFullYear() + '-' + String(hoje.getMonth()+1).padStart(2,'0');
+
+  let saldoProj = config.saldoInicial;
+
+  sequencia.forEach(mesStr => {
+    const txMes = transacoes.filter(t => t.data.slice(0,7) === mesStr);
+    // Aqui entram TODAS as entradas/saídas do mês, independente do status —
+    // é a projeção assumindo que tudo será concluído na data prevista.
+    const entradasMes = txMes.filter(t=>t.tipo==='entrada').reduce((s,t)=>s+t.valor,0);
+    const saidasMes = txMes.filter(t=>t.tipo==='saida').reduce((s,t)=>s+t.valor,0);
+
+    saldoProj += entradasMes - saidasMes;
+
+    const [y,m] = mesStr.split('-').map(Number);
+    const nomeMes = MESES[m-1] + ' de ' + y;
+    const isAtual = mesStr === mesAtualStr;
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><span class="month-badge ${isAtual ? 'current' : ''}">${nomeMes}${isAtual ? ' · atual' : ''}</span></td>
+      <td class="val entrada">${entradasMes ? '+ ' + fmtMoeda(entradasMes) : '—'}</td>
+      <td class="val saida">${saidasMes ? '- ' + fmtMoeda(saidasMes) : '—'}</td>
+      <td class="saldo-final ${saldoProj >= 0 ? 'pos' : 'neg'}">${fmtMoeda(saldoProj)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+function baixarBackupJSON(){
+  if(!config){ alert('Nenhum dado para exportar ainda.'); return; }
+  const payload = {
+    app: 'caixa-e-contas',
+    versao: 2,
+    exportadoEm: new Date().toISOString(),
+    config: config,
+    transacoes: transacoes
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'caixa-e-contas-backup-' + todayISO() + '.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function importarBackupJSON(event){
+  const file = event.target.files[0];
+  event.target.value = '';
+  if(!file) return;
+
+  const reader = new FileReader();
+  reader.onload = async function(e){
+    try{
+      const dados = JSON.parse(e.target.result);
+      if(!dados.config || typeof dados.config.saldoInicial !== 'number' || !Array.isArray(dados.transacoes)){
+        alert('Este arquivo não parece ser um backup válido deste app.');
+        return;
+      }
+      const substituir = confirm(
+        'Importar este backup vai substituir todos os dados atuais (saldo inicial e ' + transacoes.length +
+        ' lançamento(s) existentes).\n\nDeseja continuar?'
+      );
+      if(!substituir) return;
+
+      config = dados.config;
+      // Compatível com backups antigos: entradas/saídas sem "status" viram "confirmado".
+      transacoes = dados.transacoes.map(t => ({
+        ...t,
+        status: t.status || 'confirmado',
+        dataConfirmacao: t.dataConfirmacao !== undefined ? t.dataConfirmacao : (t.status ? null : t.data)
+      }));
+      await salvarConfig();
+      await salvarTransacoes();
+      await carregarDados();
+      alert('Backup importado com sucesso.');
+    }catch(err){
+      alert('Não foi possível ler este arquivo. Verifique se é um backup .json exportado por este app.');
+    }
+  };
+  reader.readAsText(file);
+}
+
+// ===== Excel (.xlsx) =====
+
+function exportarExcel(){
+  if(typeof XLSX === 'undefined'){
+    alert('Não foi possível carregar o módulo de Excel. Verifique sua conexão com a internet e tente novamente.');
+    return;
+  }
+  if(!config){ alert('Nenhum dado para exportar ainda.'); return; }
+
+  const wb = XLSX.utils.book_new();
+
+  const entradas = transacoes.filter(t=>t.tipo==='entrada').sort((a,b)=> a.data.localeCompare(b.data))
+    .map(t => ({
+      'Data': t.data,
+      'Descrição': t.descricao,
+      'Valor': t.valor,
+      'Status': t.status === 'confirmado' ? 'Recebido' : 'Pendente',
+      'Data Confirmação': t.dataConfirmacao || ''
+    }));
+  const wsEntradas = XLSX.utils.json_to_sheet(entradas);
+  wsEntradas['!cols'] = [{wch:12},{wch:34},{wch:14},{wch:12},{wch:16}];
+  XLSX.utils.book_append_sheet(wb, wsEntradas, 'Entradas');
+
+  const saidas = transacoes.filter(t=>t.tipo==='saida').sort((a,b)=> a.data.localeCompare(b.data))
+    .map(t => ({
+      'Data': t.data,
+      'Descrição': t.descricao,
+      'Valor': t.valor,
+      'Status': t.status === 'confirmado' ? 'Pago' : 'Pendente',
+      'Data Confirmação': t.dataConfirmacao || ''
+    }));
+  const wsSaidas = XLSX.utils.json_to_sheet(saidas);
+  wsSaidas['!cols'] = [{wch:12},{wch:34},{wch:14},{wch:12},{wch:16}];
+  XLSX.utils.book_append_sheet(wb, wsSaidas, 'Saídas');
+
+  const entradasConfirmadas = transacoes.filter(t=>t.tipo==='entrada' && t.status==='confirmado').reduce((s,t)=>s+t.valor,0);
+  const saidasConfirmadas = transacoes.filter(t=>t.tipo==='saida' && t.status==='confirmado').reduce((s,t)=>s+t.valor,0);
+  const entradasPendentes = transacoes.filter(t=>t.tipo==='entrada' && t.status!=='confirmado').reduce((s,t)=>s+t.valor,0);
+  const saidasPendentes = transacoes.filter(t=>t.tipo==='saida' && t.status!=='confirmado').reduce((s,t)=>s+t.valor,0);
+  const saldoAtual = config.saldoInicial + entradasConfirmadas - saidasConfirmadas;
+  const saldoProjetado = saldoAtual + entradasPendentes - saidasPendentes;
+
+  const resumo = [
+    {'Item':'Caixa inicial', 'Valor': config.saldoInicial},
+    {'Item':'Saldo a receber (entradas pendentes)', 'Valor': entradasPendentes},
+    {'Item':'Saldo a pagar (saídas pendentes)', 'Valor': saidasPendentes},
+    {'Item':'Entradas já recebidas', 'Valor': entradasConfirmadas},
+    {'Item':'Saídas já pagas', 'Valor': saidasConfirmadas},
+    {'Item':'Saldo atual', 'Valor': saldoAtual},
+    {'Item':'Saldo projetado (tudo pendente concluído)', 'Valor': saldoProjetado}
+  ];
+  const wsResumo = XLSX.utils.json_to_sheet(resumo);
+  wsResumo['!cols'] = [{wch:32},{wch:14}];
+  XLSX.utils.book_append_sheet(wb, wsResumo, 'Resumo');
+
+  XLSX.writeFile(wb, 'caixa-e-contas-' + todayISO() + '.xlsx');
+}
+
+function paraISO(valor){
+  if(valor === null || valor === undefined || valor === '') return null;
+  if(valor instanceof Date && !isNaN(valor)){
+    return valor.getFullYear() + '-' + String(valor.getMonth()+1).padStart(2,'0') + '-' + String(valor.getDate()).padStart(2,'0');
+  }
+  const s = String(valor).trim();
+  if(/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const dm = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if(dm){
+    const [_, d, m, y] = dm;
+    return y + '-' + m.padStart(2,'0') + '-' + d.padStart(2,'0');
+  }
+  return null;
+}
+
+function importarExcel(event){
+  const file = event.target.files[0];
+  event.target.value = '';
+  if(!file) return;
+
+  if(typeof XLSX === 'undefined'){
+    alert('Não foi possível carregar o módulo de Excel. Verifique sua conexão com a internet e tente novamente.');
+    return;
+  }
+  if(!config){
+    alert('Configure o saldo inicial antes de importar uma planilha.');
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = async function(e){
+    try{
+      const data = new Uint8Array(e.target.result);
+      const wb = XLSX.read(data, {type:'array', cellDates:true});
+
+      const novasTransacoes = [];
+      let ignoradas = 0;
+
+      function processarFluxo(nomeAba, tipo){
+        const aba = wb.Sheets[nomeAba];
+        if(!aba) return;
+        const linhas = XLSX.utils.sheet_to_json(aba, {defval:''});
+        linhas.forEach(linha => {
+          const dataRaw = linha['Data'] ?? linha['data'];
+          const descricao = (linha['Descrição'] ?? linha['Descricao'] ?? linha['descricao'] ?? '').toString().trim();
+          const valorRaw = linha['Valor'] ?? linha['valor'];
+          const statusRaw = linha['Status'] ?? linha['status'];
+          const confRaw = linha['Data Confirmação'] ?? linha['data confirmação'] ?? linha['Data Confirmacao'];
+
+          const data = paraISO(dataRaw);
+          const valor = parseValorBR(valorRaw);
+
+          if(!data || !descricao || isNaN(valor) || valor <= 0){
+            ignoradas++;
+            return;
+          }
+
+          const statusTexto = String(statusRaw || '').trim().toLowerCase();
+          const confirmado = statusTexto.startsWith('receb') || statusTexto.startsWith('pago');
+          const status = confirmado ? 'confirmado' : 'pendente';
+
+          novasTransacoes.push({
+            id: Date.now().toString(36) + Math.random().toString(36).slice(2,7),
+            tipo: tipo,
+            data: data,
+            descricao: descricao,
+            valor: valor,
+            status: status,
+            dataConfirmacao: confirmado ? (paraISO(confRaw) || data) : null
+          });
+        });
+      }
+
+      const nomeEntradas = wb.SheetNames.find(n => /entrada/i.test(n));
+      const nomeSaidas = wb.SheetNames.find(n => /sa[ií]da/i.test(n));
+
+      if(nomeEntradas) processarFluxo(nomeEntradas, 'entrada');
+      if(nomeSaidas) processarFluxo(nomeSaidas, 'saida');
+
+      if(!nomeEntradas && !nomeSaidas){
+        alert('Não encontrei abas chamadas "Entradas" ou "Saídas" nesta planilha.');
+        return;
+      }
+
+      const totalNovo = novasTransacoes.length;
+      if(!totalNovo){
+        alert('Nenhuma linha válida foi encontrada na planilha.');
+        return;
+      }
+
+      const modo = confirm(
+        totalNovo + ' lançamento(s) encontrados na planilha.\n\n' +
+        'Clique em OK para ADICIONAR aos dados já existentes.\n' +
+        'Clique em Cancelar para não importar nada.'
+      );
+      if(!modo) return;
+
+      transacoes = transacoes.concat(novasTransacoes);
+      await salvarTransacoes();
+      renderTudo();
+
+      let msg = totalNovo + ' lançamento(s) importado(s) com sucesso.';
+      if(ignoradas) msg += '\n' + ignoradas + ' linha(s) foram ignoradas por estarem incompletas.';
+      alert(msg);
+    }catch(err){
+      alert('Não foi possível ler esta planilha. Verifique se o arquivo é um .xlsx válido.');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+window.addEventListener('error', function(ev){
+  const div = document.createElement('div');
+  div.style.cssText = 'background:#A6402C;color:#fff;font-size:12.5px;padding:10px 14px;font-family:monospace;white-space:pre-wrap;';
+  div.textContent = 'Erro: ' + (ev.message || ev);
+  document.body.insertBefore(div, document.body.firstChild);
+});
+
+if(document.readyState === 'loading'){
+  document.addEventListener('DOMContentLoaded', carregarDados);
+}else{
+  carregarDados();
+}
+</script>
+</body>
+</html>
